@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Valentine 💖</title>
+
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&display=swap');
+
+html, body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: radial-gradient(circle at top, #ffd6e8, #ff9a9e);
+  font-family: 'Playfair Display', serif;
+}
+
+.page {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+}
+
+.hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+h1 {
+  font-size: 3.2rem;
+  color: #8b0037;
+  margin-bottom: 50px;
+}
+
+button {
+  font-size: 1.6rem;
+  padding: 18px 45px;
+  border-radius: 40px;
+  border: none;
+  cursor: pointer;
+  user-select: none;
+}
+
+#yesBtn {
+  background: linear-gradient(135deg, #ff3366, #ff5c8a);
+  color: white;
+  box-shadow: 0 15px 30px rgba(0,0,0,0.25);
+  position: relative;
+  z-index: 2;
+}
+
+#noBtn {
+  background: #ddd;
+  position: absolute;
+  z-index: 1;
+}
+
+/* Shake animation (visual vibration) */
+@keyframes shake {
+  0% { transform: translate(0,0); }
+  20% { transform: translate(-6px,0); }
+  40% { transform: translate(6px,0); }
+  60% { transform: translate(-6px,0); }
+  80% { transform: translate(6px,0); }
+  100% { transform: translate(0,0); }
+}
+
+.shake {
+  animation: shake 0.25s linear;
+}
+
+/* Canvas */
+canvas {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+img {
+  max-width: 80%;
+  border-radius: 24px;
+  box-shadow: 0 25px 60px rgba(0,0,0,0.35);
+}
+</style>
+</head>
+
+<body>
+
+<!-- Sounds -->
+<audio id="clapSound" preload="auto"
+  src="https://assets.mixkit.co/sfx/preview/mixkit-audience-clapping-strongly-476.mp3"></audio>
+
+<audio id="noSound" preload="auto"
+  src="https://assets.mixkit.co/sfx/preview/mixkit-cartoon-voice-saying-no-no-no-360.mp3"></audio>
+
+<canvas id="fx"></canvas>
+
+<div class="page" id="page1">
+  <h1>Will you be my Valentine? 💘</h1>
+  <button id="yesBtn">Yes 💖</button>
+  <button id="noBtn">No 😢</button>
+</div>
+
+<div class="page hidden" id="page2">
+  <h1>Always & Forever 💕</h1>
+  <img src="https://i.postimg.cc/HLrCCHzK/Messenger-creation-A38F39E6-DB10-4319-A441-EE98274CB45C.jpg">
+</div>
+
+<script>
+/* ---------------- POSITIONING ---------------- */
+const noBtn = document.getElementById("noBtn");
+const yesBtn = document.getElementById("yesBtn");
+const noSound = document.getElementById("noSound");
+
+function overlapsYes(x, y) {
+  const yes = yesBtn.getBoundingClientRect();
+  const noW = noBtn.offsetWidth;
+  const noH = noBtn.offsetHeight;
+
+  return !(
+    x + noW < yes.left ||
+    x > yes.right ||
+    y + noH < yes.top ||
+    y > yes.bottom
+  );
+}
+
+function moveNo() {
+  // Sound
+  noSound.currentTime = 0;
+  noSound.play();
+
+  // Phone vibration
+  if (navigator.vibrate) {
+    navigator.vibrate([100, 40, 100]);
+  }
+
+  // Visual vibration
+  noBtn.classList.remove("shake");
+  void noBtn.offsetWidth; // force reflow
+  noBtn.classList.add("shake");
+
+  let x, y;
+  do {
+    x = Math.random() * (innerWidth - noBtn.offsetWidth);
+    y = Math.random() * (innerHeight - noBtn.offsetHeight);
+  } while (overlapsYes(x, y));
+
+  // IMPORTANT: button stays visible, only position changes
+  noBtn.style.left = x + "px";
+  noBtn.style.top = y + "px";
+}
+
+// Initial placement
+moveNo();
+
+// Trigger on hover OR tap
+noBtn.addEventListener("mouseenter", moveNo);
+noBtn.addEventListener("click", moveNo);
+
+/* ---------------- PHYSICS CANVAS ---------------- */
+const canvas = document.getElementById("fx");
+const ctx = canvas.getContext("2d");
+
+function resize() {
+  canvas.width = innerWidth;
+  canvas.height = innerHeight;
+}
+resize();
+addEventListener("resize", resize);
+
+const particles = [];
+
+class Particle {
+  constructor(x, y, text, size, gravity = 0.35) {
+    this.x = x;
+    this.y = y;
+    this.vx = (Math.random() - 0.5) * 6;
+    this.vy = Math.random() * -9 - 6;
+    this.g = gravity;
+    this.text = text;
+    this.size = size;
+    this.life = 1;
+    this.rot = Math.random() * Math.PI;
+    this.spin = (Math.random() - 0.5) * 0.06;
+  }
+  update() {
+    this.vy += this.g;
+    this.x += this.vx;
+    this.y += this.vy;
+    this.rot += this.spin;
+    this.life -= 0.004;
+  }
+  draw() {
+    ctx.save();
+    ctx.translate(this.x, this.y);
+    ctx.rotate(this.rot);
+    ctx.globalAlpha = this.life;
+    ctx.font = `${this.size}px serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(this.text, 0, 0);
+    ctx.restore();
+  }
+}
+
+function animate() {
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  particles.forEach(p => p.update());
+  particles.forEach(p => p.draw());
+  for (let i = particles.length - 1; i >= 0; i--) {
+    if (particles[i].life <= 0) particles.splice(i,1);
+  }
+  requestAnimationFrame(animate);
+}
+animate();
+
+/* ---------------- YES MAGIC ---------------- */
+const clapSound = document.getElementById("clapSound");
+const page1 = document.getElementById("page1");
+const page2 = document.getElementById("page2");
+
+yesBtn.addEventListener("click", () => {
+  clapSound.currentTime = 0;
+  clapSound.play();
+
+  const r = yesBtn.getBoundingClientRect();
+  const cx = r.left + r.width / 2;
+  const cy = r.top;
+
+  const emojis = ["💖","💕","💘","💝","😍","🥰"];
+  for (let i = 0; i < 40; i++) {
+    particles.push(new Particle(cx, cy, emojis[Math.floor(Math.random()*emojis.length)], 32));
+  }
+
+  const nums = ["0","7","1"];
+  for (let i = 0; i < 18; i++) {
+    particles.push(new Particle(Math.random()*innerWidth, -50, nums[Math.floor(Math.random()*nums.length)], 72, 0.45));
+  }
+
+  page1.classList.add("hidden");
+  setTimeout(() => page2.classList.remove("hidden"), 3800);
+});
+</script>
+
+</body>
+</html>
